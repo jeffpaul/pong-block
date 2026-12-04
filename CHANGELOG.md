@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file, per [the Ke
 - Editor preview now starts when a difficulty is chosen, and responds to the arrow keys and on-screen buttons.
 - "Select Game Mode" and game over headings are readable in the editor and with the Light color scheme on the front end.
 - Front-end strings can now be translated.
+### Changed
+- Bumped WordPress "Tested up to" version to 7.2.
 
 ## [0.1.2] - 2026-08-19
 ### Fixed
