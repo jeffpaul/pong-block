@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file, per [the Keep a Changelog standard](http://keepachangelog.com/), and will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased] - TBD
+### Fixed
+- Editor preview now starts when a difficulty is chosen, and responds to the arrow keys and on-screen buttons.
+- "Select Game Mode" and game over headings are readable in the editor and with the Light color scheme on the front end.
+- Front-end strings can now be translated.
 
 ## [0.1.2] - 2026-08-19
 ### Fixed

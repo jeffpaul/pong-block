@@ -53,7 +53,7 @@
 				<canvas width="${width}" height="${height}" class="pong-block__canvas" role="img" aria-label="${__( 'Pong Game View', 'pong-block' )}"
 					style="width:100%;height:auto;display:block;border-radius:10px;outline:none"></canvas>
 				<div class="pong-block__overlay" style="display:flex;" aria-modal="true" role="dialog">
-					<div class="pong-block__overlay-content" style="color:${color.fg};text-align:center;">
+					<div class="pong-block__overlay-content" style="text-align:center;">
 						<h3 style="margin-bottom:1em;">${__( 'Select Game Mode', 'pong-block' )}</h3>
 						<button class="pong-block__overlay-btn" data-difficulty="easy" style="margin:0.5em;background:#fff;color:#000;border:2px solid #000;">${__( 'Easy', 'pong-block' )}</button>
 						<button class="pong-block__overlay-btn" data-difficulty="medium" style="margin:0.5em;background:#fff;color:#000;border:2px solid #000;">${__( 'Medium', 'pong-block' )}</button>
