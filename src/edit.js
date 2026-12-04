@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { useBlockProps, InspectorControls } from '@wordpress/block-editor';
-import { PanelBody, RangeControl, RadioControl, SelectControl, __experimentalHeading as Heading } from '@wordpress/components';
+import { PanelBody, RangeControl, RadioControl, SelectControl } from '@wordpress/components';
 import { useState, useRef, useEffect } from '@wordpress/element';
 
 const COLOR_SCHEMES = {
@@ -72,7 +72,7 @@ function Overlay({ show, message, subMessage, buttonText, buttonRef, onButton, a
 			aria-live={ariaLive || "polite"}
 		>
 			<div className="pong-block__overlay-content">
-				{message && <Heading level={3}>{message}</Heading>}
+				{message && <h3>{message}</h3>}
 				{subMessage && <p>{subMessage}</p>}
 				{children}
 				{buttonText &&
@@ -135,8 +135,11 @@ export default function Edit({ attributes, setAttributes, isSelected }) {
 	const [score, setScore] = useState({ user: 0, computer: 0 });
 	const [selectedDifficulty, setSelectedDifficulty] = useState(difficulty);
 	const canvasRef = useRef();
+	const gameRef = useRef();
 	const playAgainRef = useRef();
 	const startRef = useRef();
+	// Pressed state for the paddle, shared by the keyboard and the on-screen buttons.
+	const keysRef = useRef({ up: false, down: false });
 
 	const color = getColorScheme(colorScheme);
 	const difficultySettings = getDifficultySettings(selectedDifficulty);
@@ -146,22 +149,11 @@ export default function Edit({ attributes, setAttributes, isSelected }) {
 
 	// Main pong logic (editor live preview)
 	useEffect(() => {
-		let raf, keys = { up: false, down: false }, touchMove = 0;
-
-		function resetGame() {
-			setWinner(null);
-			setScore({ user: 0, computer: 0 });
-		}
-
-		function startGame() {
-			resetGame();
-			// Store the selected difficulty in attributes when game starts
-			setAttributes({ difficulty: selectedDifficulty });
-			setGameState('playing');
-			tick();
-		}
+		let raf;
+		const keys = keysRef.current;
 
 		if (gameState === 'playing') {
+			const game = gameRef.current;
 			let ctx = canvasRef.current.getContext('2d');
 			let w = GAME_WIDTH, h = GAME_HEIGHT;
 			let paddleH = paddleSize;
@@ -177,20 +169,25 @@ export default function Edit({ attributes, setAttributes, isSelected }) {
 				vy: (Math.random() - 0.5) * ballSpeed
 			};
 
-			let moveUp = () => { keys.up = true; keys.down = false; };
-			let moveDown = () => { keys.down = true; keys.up = false; };
-
-			const handleKeyDown = (e) => {
-				if (e.code === 'ArrowUp' || e.key === 'ArrowUp') { keys.up = true; }
-				if (e.code === 'ArrowDown' || e.key === 'ArrowDown') { keys.down = true; }
+			// Arrow keys drive the paddle while focus is inside the game. They are
+			// kept from the editor so they don't scroll or move the block selection.
+			const handleKey = (e) => {
+				let direction = null;
+				if (e.code === 'ArrowUp' || e.key === 'ArrowUp') { direction = 'up'; }
+				if (e.code === 'ArrowDown' || e.key === 'ArrowDown') { direction = 'down'; }
+				if (!direction) return;
+				keys[direction] = e.type === 'keydown';
+				e.preventDefault();
+				e.stopPropagation();
 			};
-			const handleKeyUp = (e) => {
-				if (e.code === 'ArrowUp' || e.key === 'ArrowUp') { keys.up = false; }
-				if (e.code === 'ArrowDown' || e.key === 'ArrowDown') { keys.down = false; }
+			// Release the paddle when focus leaves the game, in case keyup is missed.
+			const handleFocusOut = (e) => {
+				if (!game.contains(e.relatedTarget)) { keys.up = false; keys.down = false; }
 			};
 
-			window.addEventListener('keydown', handleKeyDown);
-			window.addEventListener('keyup', handleKeyUp);
+			game.addEventListener('keydown', handleKey);
+			game.addEventListener('keyup', handleKey);
+			game.addEventListener('focusout', handleFocusOut);
 
 			let running = true;
 			function tick() {
@@ -284,29 +281,24 @@ export default function Edit({ attributes, setAttributes, isSelected }) {
 				}
 			}
 
-			const handleTouchUp = () => { moveUp(); setTimeout(()=>{keys.up = false;}, 100); };
-			const handleTouchDown = () => { moveDown(); setTimeout(()=>{keys.down = false;}, 100); };
-
-			// For touch controls disable arrow key scrolling
-			canvasRef.current.tabIndex = 0;
-			const preventScroll = (e) => { if ([38,40].includes(e.keyCode)) e.preventDefault(); };
-			canvasRef.current.addEventListener('keydown', preventScroll);
+			// Start the game loop.
+			raf = requestAnimationFrame(tick);
 
 			return () => {
 				running = false;
 				cancelAnimationFrame(raf);
-				window.removeEventListener('keydown', handleKeyDown);
-				window.removeEventListener('keyup', handleKeyUp);
-				if (canvasRef.current) {
-					canvasRef.current.removeEventListener('keydown', preventScroll);
-				}
+				game.removeEventListener('keydown', handleKey);
+				game.removeEventListener('keyup', handleKey);
+				game.removeEventListener('focusout', handleFocusOut);
 			}
 		}
 	}, [gameState, paddleSize, ballSpeed, winningScore, colorScheme, score.user, score.computer, selectedDifficulty, difficultySettings]);
 
 	// Focus logic for accessibility
 	useEffect(() => {
-		if (gameState === 'ended' && playAgainRef.current) {
+		if (gameState === 'playing' && canvasRef.current) {
+			canvasRef.current.focus();
+		} else if (gameState === 'ended' && playAgainRef.current) {
 			playAgainRef.current.focus();
 		} else if (gameState === 'prestart' && startRef.current) {
 			startRef.current.focus();
@@ -319,7 +311,17 @@ export default function Edit({ attributes, setAttributes, isSelected }) {
 		setGameState('prestart'); // Go back to difficulty selection
 	}
 
+	// On-screen buttons nudge the paddle, matching the front end.
+	function nudge(direction) {
+		if (gameState !== 'playing') return;
+		const keys = keysRef.current;
+		keys[direction] = true;
+		setTimeout(() => { keys[direction] = false; }, 90);
+	}
+
 	function onStartGame(diff) {
+		keysRef.current.up = false;
+		keysRef.current.down = false;
 		setSelectedDifficulty(diff);
 		setAttributes({ difficulty: diff });
 		setGameState('playing');
@@ -381,6 +383,7 @@ export default function Edit({ attributes, setAttributes, isSelected }) {
 				</PanelBody>
 			</InspectorControls>
 			<div
+				ref={gameRef}
 				className="pong-block__game"
 				style={{
 					background: color.bg,
@@ -404,6 +407,7 @@ export default function Edit({ attributes, setAttributes, isSelected }) {
 					role="img"
 					aria-label={__("Pong Game View", 'pong-block')}
 					className="pong-block__canvas"
+					tabIndex={gameState === 'playing' ? 0 : -1}
 					style={{
 						width: "100%",
 						height: "auto",
@@ -422,9 +426,9 @@ export default function Edit({ attributes, setAttributes, isSelected }) {
 					ariaLive="polite"
 				>
 					<div style={{ textAlign: 'center' }}>
-						<Heading level={3} style={{ marginBottom: '1em' }}>
+						<h3 style={{ marginBottom: '1em' }}>
 							{__('Select Game Mode', 'pong-block')}
-						</Heading>
+						</h3>
 						<button
 							ref={startRef}
 							className="pong-block__overlay-btn"
@@ -465,8 +469,8 @@ export default function Edit({ attributes, setAttributes, isSelected }) {
 					ariaLive="assertive"
 				/>
 				<TouchControls
-					up={() => { if (gameState === 'playing') { const e = new KeyboardEvent("keydown", {key: "ArrowUp"}); window.dispatchEvent(e); } }}
-					down={() => { if (gameState === 'playing') { const e = new KeyboardEvent("keydown", {key: "ArrowDown"}); window.dispatchEvent(e); } }}
+					up={() => nudge('up')}
+					down={() => nudge('down')}
 					disabled={gameState !== 'playing'}
 					color={color.secondary}
 					labelUp={__('Move Up', 'pong-block')}

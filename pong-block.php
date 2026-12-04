@@ -32,7 +32,17 @@ function pong_block_init() {
 	if ( ! file_exists( __DIR__ . '/build/block.json' ) ) {
 		return;
 	}
-	register_block_type( __DIR__ . '/build/' );
+	$block_type = register_block_type( __DIR__ . '/build/' );
+	if ( ! $block_type ) {
+		return;
+	}
+
+	// The view script reads `wp.i18n` at runtime instead of importing it, so
+	// it has no `wp-i18n` dependency of its own. Setting its translations
+	// adds that dependency and loads the strings on the front end.
+	foreach ( $block_type->view_script_handles as $handle ) {
+		wp_set_script_translations( $handle, 'pong-block' );
+	}
 }
 add_action( 'init', 'pong_block_init' );
 
